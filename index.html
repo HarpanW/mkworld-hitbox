@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MK World Vehicle Hitboxes</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --panel: rgba(18, 22, 30, 0.90);
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #e6ebf5;
+      --muted: #8e99ad;
+      --warm: #ff6b35;
+      --cold: #1cc8ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 12px;
+      user-select: none;
+    }
+
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Minimal floating HUD */
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      width: 350px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud h1 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 9px;
+      background: rgba(255, 255, 255, 0.025);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card.warm {
+      border-left: 3px solid var(--warm);
+    }
+
+    .card.cold {
+      border-left: 3px solid var(--cold);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .card.warm .card-head {
+      color: #ff9a6c;
+    }
+
+    .card.cold .card-head {
+      color: #7ae2ff;
+    }
+
+    .card.disabled {
+      opacity: 0.5;
+    }
+
+    select {
+      width: 100%;
+      background: #181e2a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus {
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .tier-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .tier-btn {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 2px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.12s ease;
+    }
+
+    .tier-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+    }
+
+    .card.warm .tier-btn.active {
+      background: rgba(255, 107, 53, 0.25);
+      border-color: var(--warm);
+      color: #ffd4c2;
+    }
+
+    .card.cold .tier-btn.active {
+      background: rgba(28, 200, 255, 0.22);
+      border-color: var(--cold);
+      color: #d1f5ff;
+    }
+
+    .toggles {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .toggle-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .toggle-row input {
+      accent-color: #6ea8fe;
+      cursor: pointer;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .sw {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .sub-tag {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .view-bar {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px;
+      backdrop-filter: blur(10px);
+    }
+
+    .vbtn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .vbtn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .vbtn.active {
+      background: rgba(110, 168, 254, 0.25);
+      border-color: #6ea8fe;
+    }
+
+    .stats {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      backdrop-filter: blur(10px);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      min-width: 320px;
+      max-width: 440px;
+    }
+
+    .stats table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .stats th,
+    .stats td {
+      text-align: right;
+      padding: 1px 6px;
+    }
+
+    .stats th:first-child,
+    .stats td:first-child {
+      text-align: left;
+      padding-left: 0;
+      color: var(--muted);
+    }
+
+    .stats th.warm {
+      color: #ff9a6c;
+    }
+
+    .stats th.cold {
+      color: #7ae2ff;
+    }
+
+    .note {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .controls-hint {
+      font-size: 10px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .inline-chk {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: inherit;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .card.warm .inline-chk input {
+      accent-color: var(--warm);
+      cursor: pointer;
+    }
+
+    .card.cold .inline-chk input {
+      accent-color: var(--cold);
+      cursor: pointer;
+    }
+
+    .surf-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .surf-btn {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 2px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .surf-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+    }
+
+    .surf-btn.active {
+      background: rgba(110, 168, 254, 0.25);
+      border-color: #6ea8fe;
+      color: #dbeaff;
+    }
+
+
+    /* Responsive layout: desktop rules above remain unchanged. */
+    @media (max-width: 760px) {
+
+      html,
+      body {
+        height: 100%;
+        height: 100dvh;
+      }
+
+      #canvas {
+        touch-action: none;
+      }
+
+      .hud {
+        top: max(8px, env(safe-area-inset-top));
+        left: 8px;
+        right: 8px;
+        width: auto;
+        max-height: 39dvh;
+        padding: 9px;
+        gap: 7px;
+        border-radius: 9px;
+      }
+
+      .hud h1 {
+        font-size: 12px;
+      }
+
+      .card {
+        padding: 7px;
+        gap: 5px;
+      }
+
+      select {
+        min-height: 36px;
+        font-size: 14px;
+      }
+
+      .tier-btn,
+      .surf-btn,
+      .vbtn {
+        min-height: 34px;
+        padding: 7px 8px;
+      }
+
+      .toggle-row {
+        min-height: 28px;
+      }
+
+      .toggle-row input,
+      .inline-chk input {
+        width: 17px;
+        height: 17px;
+      }
+
+      .view-bar {
+        top: auto;
+        right: 8px;
+        bottom: max(8px, env(safe-area-inset-bottom));
+        left: 8px;
+        justify-content: center;
+        gap: 4px;
+        padding: 5px;
+      }
+
+      .vbtn {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 7px 5px;
+        font-size: 10px;
+      }
+
+      .stats {
+        right: 8px;
+        bottom: calc(max(8px, env(safe-area-inset-bottom)) + 48px);
+        left: 8px;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        max-height: 25dvh;
+        overflow: auto;
+        padding: 7px 8px;
+        font-size: 10px;
+      }
+
+      .stats th,
+      .stats td {
+        padding: 1px 4px;
+      }
+
+      .note {
+        font-size: 9px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .hud {
+        max-height: 36dvh;
+      }
+
+      .hud h1 {
+        font-size: 11px;
+      }
+
+      .card-head {
+        font-size: 10px;
+      }
+
+      .tier-btn {
+        font-size: 10px;
+      }
+
+      .vbtn {
+        font-size: 9px;
+      }
+
+      .stats {
+        max-height: 23dvh;
+        font-size: 9px;
+      }
+    }
+
+    @media (max-height: 520px) and (max-width: 900px) {
+      .hud {
+        max-height: 48dvh;
+      }
+
+      .stats {
+        max-height: 28dvh;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="canvas"
+    aria-label="3D vehicle viewer. Drag to rotate; use two fingers to pan and pinch to zoom."></canvas>
+
+  <div class="hud">
+    <h1>MK World Vehicle Hitboxes</h1>
+
+    <!-- Vehicle A -->
+    <div class="card warm" id="cardA">
+      <div class="card-head">
+        <label class="inline-chk">
+          <input type="checkbox" id="enableA" checked />
+          <span>Vehicle A</span>
+        </label>
+        <span class="sub-tag" id="metaA"></span>
+      </div>
+      <select id="selA"></select>
+      <div class="tier-row" id="tierA">
+        <button class="tier-btn active" data-tier="small">Small 0.85×</button>
+        <button class="tier-btn" data-tier="medium">Med 1.00×</button>
+        <button class="tier-btn" data-tier="large">Large 1.10×</button>
+      </div>
+    </div>
+
+    <!-- Vehicle B -->
+    <div class="card cold" id="cardB">
+      <div class="card-head">
+        <label class="inline-chk">
+          <input type="checkbox" id="enableB" />
+          <span>Vehicle B</span>
+        </label>
+        <span class="sub-tag" id="metaB"></span>
+      </div>
+      <select id="selB"></select>
+      <div class="tier-row" id="tierB">
+        <button class="tier-btn active" data-tier="small">Small 0.85×</button>
+        <button class="tier-btn" data-tier="medium">Med 1.00×</button>
+        <button class="tier-btn" data-tier="large">Large 1.10×</button>
+      </div>
+    </div>
+
+    <!-- Hitbox Layer Toggles -->
+    <div class="card">
+      <div class="card-head" style="color: var(--muted);">
+        <span>Hitbox Layers</span>
+      </div>
+      <div class="toggles" id="layerToggles"></div>
+    </div>
+
+    <!-- Surface Toggle (Road / Dirt Tire Scaling) -->
+    <div class="card">
+      <div class="card-head" style="color: var(--muted);">
+        <span>OFF-ROAD TIRE SCALING</span>
+      </div>
+      <div class="surf-row" id="surfRow">
+        <button class="surf-btn active" data-dirt="0">Road (1.0×)</button>
+        <button class="surf-btn" id="btnDirt" data-dirt="1">Dirt / Off-Road</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="view-bar">
+    <button class="vbtn" data-view="iso">3D</button>
+    <button class="vbtn" data-view="front">Front</button>
+    <button class="vbtn" data-view="side">Side</button>
+    <button class="vbtn" data-view="top">Top</button>
+    <button class="vbtn" id="btnOrtho">Persp</button>
+    <button class="vbtn active" id="btnFill">Shaded</button>
+  </div>
+
+  <div class="stats" id="statsPanel"></div>
+
+  <script>
+    const DATA = { "vehicles": [{ "id": "Bds", "name": "B Dasher", "rideType": "Kart", "performanceType": "V04", "bodyScale": 1.0, "bodyWidthRate": 1.2, "bodyLengthRate": 1.3, "entity": { "width": 1.44, "length": 2.47, "height": 1.84, "horizCapsule": { "a": [0.0, 0.0, 0.515], "b": [0.0, 0.0, -0.515], "r": 0.72 }, "vertCapsule": { "a": [0.0, 0.62, 0.0], "b": [0.0, -0.62, 0.0], "r": 0.3 } }, "sensor": { "width": 1.64, "length": 2.67, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.515], "b": [0.0, -0.1, -0.515], "r": 0.82 }, "sphere": { "center": [0.0, 0.26, 0.0], "r": 0.82 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.2, -0.1], "size": [0.66, 0.3, 2.0] }, "cabin": { "offset": [0.0, 0.5, -0.24], "size": [0.5, 0.8, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, -0.12, 0.0], "axleHeight": { "baseOffsetY": 0.2, "dirtOffsetY": 0.18 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.12, "springLengthMax": 0.5, "springRate": 0.2, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.64486, 0.05581, -0.44238], "collPos": [0.64486, 0.05581, -0.44238], "radius": 0.25, "width": 0.31, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.62199, 0.01024, 0.75297], "collPos": [0.62199, 0.01024, 0.75297], "radius": 0.21, "width": 0.26, "widthCollOffset": 0.0, "radiusScaleDirt": 1.35, "widthScaleDirt": 1.5, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.64486, 0.05581, -0.44238], "collPos": [-0.64486, 0.05581, -0.44238], "radius": 0.25, "width": 0.31, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.62199, 0.01024, 0.75297], "collPos": [-0.62199, 0.01024, 0.75297], "radius": 0.21, "width": 0.26, "widthCollOffset": 0.0, "radiusScaleDirt": 1.35, "widthScaleDirt": 1.5, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.244, "rearTrack": 1.2897, "wheelbase": 1.1953, "frontRadius": 0.21, "rearRadius": 0.25, "minTireBottomY": -0.19976 } }, { "id": "Kgs", "name": "Baby Blooper", "rideType": "Kart", "performanceType": "V03", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.2, 0.0], "size": [0.85, 0.3, 1.4] }, "cabin": { "offset": [0.0, 0.4, 0.18], "size": [0.5, 0.59, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.05, "dirtOffsetY": 0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.15, "springLengthMax": 0.4, "springRate": 0.08, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.4493, -0.05071, -0.27778], "collPos": [0.4393, -0.05071, -0.27778], "radius": 0.198, "width": 0.18, "widthCollOffset": -0.01, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": -1.5 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.42236, -0.05071, 0.63964], "collPos": [0.41236, -0.05071, 0.63964], "radius": 0.198, "width": 0.18, "widthCollOffset": -0.01, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 1.0, "camberBase": -2.5 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.4493, -0.05071, -0.27778], "collPos": [-0.4393, -0.05071, -0.27778], "radius": 0.198, "width": 0.18, "widthCollOffset": -0.01, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": -1.5 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.42236, -0.05071, 0.63964], "collPos": [-0.41236, -0.05071, 0.63964], "radius": 0.198, "width": 0.18, "widthCollOffset": -0.01, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 1.0, "camberBase": -2.5 }], "wheelSummary": { "count": 4, "frontTrack": 0.8447, "rearTrack": 0.8986, "wheelbase": 0.9174, "frontRadius": 0.198, "rearRadius": 0.198, "minTireBottomY": -0.24871 } }, { "id": "Ptn", "name": "Biddybuggy", "rideType": "Kart", "performanceType": "V06", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.15625, "dirtOffsetY": 0.045 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.4, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.26856, -0.1983, -0.32162], "collPos": [0.26856, -0.1983, -0.32162], "radius": 0.17, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.5421, -0.26871, 0.7261], "collPos": [0.5421, -0.26871, 0.7261], "radius": 0.172, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.26856, -0.1983, -0.32162], "collPos": [-0.26856, -0.1983, -0.32162], "radius": 0.17, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.5421, -0.26871, 0.7261], "collPos": [-0.5421, -0.26871, 0.7261], "radius": 0.172, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.0842, "rearTrack": 0.5371, "wheelbase": 1.0477, "frontRadius": 0.172, "rearRadius": 0.17, "minTireBottomY": -0.44071 } }, { "id": "Bsn", "name": "Big Horn", "rideType": "Kart", "performanceType": "V05", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.15, "entity": { "width": 1.2, "length": 2.185, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.4925], "b": [0.0, 0.0, -0.4925], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.385, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.4925], "b": [0.0, -0.1, -0.4925], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.24, "dirtOffsetY": 0.0 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 0.9 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.4977, -0.33132, -0.33172], "collPos": [0.4977, -0.33132, -0.33172], "radius": 0.24, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.53727, -0.23861, 0.80456], "collPos": [0.43727, -0.23861, 0.80456], "radius": 0.31, "width": 0.31938, "widthCollOffset": -0.1, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.4977, -0.33132, -0.33172], "collPos": [-0.4977, -0.33132, -0.33172], "radius": 0.24, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.53727, -0.23862, 0.80456], "collPos": [-0.43727, -0.23862, 0.80456], "radius": 0.31, "width": 0.31938, "widthCollOffset": -0.1, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.0745, "rearTrack": 0.9954, "wheelbase": 1.1363, "frontRadius": 0.31, "rearRadius": 0.24, "minTireBottomY": -0.57132 } }, { "id": "Bil", "name": "Billdozer", "rideType": "Kart", "performanceType": "V05", "bodyScale": 1.0, "bodyWidthRate": 1.1, "bodyLengthRate": 1.1, "entity": { "width": 1.32, "length": 2.09, "height": 1.72, "horizCapsule": { "a": [0.0, 0.0, 0.385], "b": [0.0, 0.0, -0.385], "r": 0.66 }, "vertCapsule": { "a": [0.0, 0.56, 0.0], "b": [0.0, -0.56, 0.0], "r": 0.3 } }, "sensor": { "width": 1.52, "length": 2.29, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.385], "b": [0.0, -0.1, -0.385], "r": 0.76 }, "sphere": { "center": [0.0, 0.38, 0.0], "r": 0.76 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.11, "dirtOffsetY": -0.15 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.64985, 0.1074, -0.37508], "collPos": [0.64985, 0.1074, -0.37508], "radius": 0.34, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": -10.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.60456, 0.00806, 0.75925], "collPos": [0.60456, 0.00806, 0.75925], "radius": 0.23, "width": 0.15, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": -10.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.64985, 0.1074, -0.37508], "collPos": [-0.64985, 0.1074, -0.37508], "radius": 0.34, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": -10.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.60456, 0.00806, 0.75925], "collPos": [-0.60456, 0.00806, 0.75925], "radius": 0.23, "width": 0.15, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": -10.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.2091, "rearTrack": 1.2997, "wheelbase": 1.1343, "frontRadius": 0.23, "rearRadius": 0.34, "minTireBottomY": -0.2326 } }, { "id": "Rkt", "name": "Blastronaut III", "rideType": "Kart", "performanceType": "V14", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.15, "entity": { "width": 1.2, "length": 2.185, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.4925], "b": [0.0, 0.0, -0.4925], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.385, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.4925], "b": [0.0, -0.1, -0.4925], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] }, "wing": { "offset": [0.0, 0.0, -0.3], "size": [3.7, 0.2, 0.4] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.14, "dirtOffsetY": -0.2 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.27717, 0.87361], "collPos": [0.0, -0.27717, 0.87361], "radius": 0.17, "width": 0.15, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.25, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.41801, -0.25241, -0.28739], "collPos": [0.41801, -0.25241, -0.28739], "radius": 0.21, "width": 0.1, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.25, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.41777, -0.25241, -0.28739], "collPos": [-0.41777, -0.25241, -0.28739], "radius": 0.21, "width": 0.1, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.25, "steerDir": 0.0, "camberBase": 0.0 }], "wheelSummary": { "count": 3, "frontTrack": 0.0, "rearTrack": 0.8358, "wheelbase": 1.161, "frontRadius": 0.17, "rearRadius": 0.21, "minTireBottomY": -0.46241 } }, { "id": "Kpv", "name": "Bowser Bruiser", "rideType": "BikeDrift", "performanceType": "V08", "bodyScale": 1.0, "bodyWidthRate": 1.2, "bodyLengthRate": 1.1, "entity": { "width": 1.44, "length": 2.09, "height": 1.84, "horizCapsule": { "a": [0.0, 0.0, 0.325], "b": [0.0, 0.0, -0.325], "r": 0.72 }, "vertCapsule": { "a": [0.0, 0.62, 0.0], "b": [0.0, -0.62, 0.0], "r": 0.3 } }, "sensor": { "width": 1.64, "length": 2.29, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.325], "b": [0.0, -0.1, -0.325], "r": 0.82 }, "sphere": { "center": [0.0, 0.26, 0.0], "r": 0.82 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.6, "dirtOffsetY": -0.16 }, "suspension": { "springLengthNormal": 0.56, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.056, "damperRate": 0.6 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.5673, -0.59533, -0.64694], "collPos": [0.4173, -0.59533, -0.64694], "radius": 0.36, "width": 0.4, "widthCollOffset": -0.15, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.54063, -0.59533, 0.60457], "collPos": [0.39063, -0.59533, 0.60457], "radius": 0.36, "width": 0.4, "widthCollOffset": -0.15, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.5673, -0.59533, -0.64694], "collPos": [-0.4173, -0.59533, -0.64694], "radius": 0.36, "width": 0.4, "widthCollOffset": -0.15, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.54063, -0.59533, 0.60457], "collPos": [-0.39063, -0.59533, 0.60457], "radius": 0.36, "width": 0.4, "widthCollOffset": -0.15, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.0813, "rearTrack": 1.1346, "wheelbase": 1.2515, "frontRadius": 0.36, "rearRadius": 0.36, "minTireBottomY": -0.95533 } }, { "id": "Mqn", "name": "Bumble V", "rideType": "Kart", "performanceType": "V04", "bodyScale": 1.0, "bodyWidthRate": 1.15, "bodyLengthRate": 1.2, "entity": { "width": 1.38, "length": 2.28, "height": 1.78, "horizCapsule": { "a": [0.0, 0.0, 0.45], "b": [0.0, 0.0, -0.45], "r": 0.69 }, "vertCapsule": { "a": [0.0, 0.59, 0.0], "b": [0.0, -0.59, 0.0], "r": 0.3 } }, "sensor": { "width": 1.58, "length": 2.48, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.45], "b": [0.0, -0.1, -0.45], "r": 0.79 }, "sphere": { "center": [0.0, 0.32, 0.0], "r": 0.79 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.0, "dirtOffsetY": 0.134 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.63414, -0.11536, -0.09958], "collPos": [0.59414, -0.11536, -0.09958], "radius": 0.22, "width": 0.24, "widthCollOffset": -0.04, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.63414, -0.11536, 0.79548], "collPos": [0.59414, -0.11536, 0.79548], "radius": 0.22, "width": 0.24, "widthCollOffset": -0.04, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.63414, -0.11536, -0.09958], "collPos": [-0.59414, -0.11536, -0.09958], "radius": 0.22, "width": 0.24, "widthCollOffset": -0.04, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.63414, -0.11536, 0.79548], "collPos": [-0.59414, -0.11536, 0.79548], "radius": 0.22, "width": 0.24, "widthCollOffset": -0.04, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.2683, "rearTrack": 1.2683, "wheelbase": 0.8951, "frontRadius": 0.22, "rearRadius": 0.22, "minTireBottomY": -0.33536 } }, { "id": "Cpt", "name": "Carpet Flyer", "rideType": "Kart", "performanceType": "V10", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.15, "entity": { "width": 1.2, "length": 2.185, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.4925], "b": [0.0, 0.0, -0.4925], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.385, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.4925], "b": [0.0, -0.1, -0.4925], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.0, "dirtOffsetY": -0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.63251, -0.0634, -0.28973], "collPos": [0.63251, -0.0634, -0.28973], "radius": 0.28, "width": 0.15, "widthCollOffset": 0.0, "radiusScaleDirt": 1.35, "widthScaleDirt": 1.5, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.565, -0.11684, 0.73635], "collPos": [0.565, -0.11684, 0.73635], "radius": 0.22, "width": 0.13, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.5, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.63251, -0.06339, -0.28973], "collPos": [-0.63251, -0.06339, -0.28973], "radius": 0.28, "width": 0.15, "widthCollOffset": 0.0, "radiusScaleDirt": 1.35, "widthScaleDirt": 1.5, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.565, -0.11684, 0.73635], "collPos": [-0.565, -0.11684, 0.73635], "radius": 0.22, "width": 0.13, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.5, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.13, "rearTrack": 1.265, "wheelbase": 1.0261, "frontRadius": 0.22, "rearRadius": 0.28, "minTireBottomY": -0.3434 } }, { "id": "Bul", "name": "Chargin' Truck", "rideType": "Kart", "performanceType": "V08", "bodyScale": 1.0, "bodyWidthRate": 1.15, "bodyLengthRate": 1.05, "entity": { "width": 1.38, "length": 1.995, "height": 1.78, "horizCapsule": { "a": [0.0, 0.0, 0.3075], "b": [0.0, 0.0, -0.3075], "r": 0.69 }, "vertCapsule": { "a": [0.0, 0.59, 0.0], "b": [0.0, -0.59, 0.0], "r": 0.3 } }, "sensor": { "width": 1.58, "length": 2.195, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.3075], "b": [0.0, -0.1, -0.3075], "r": 0.79 }, "sphere": { "center": [0.0, 0.32, 0.0], "r": 0.79 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.4375, "dirtOffsetY": -0.22 }, "suspension": { "springLengthNormal": 0.56, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.056, "damperRate": 0.6 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.55387, -0.44318, -0.17613], "collPos": [0.47387, -0.44318, -0.17613], "radius": 0.35, "width": 0.38, "widthCollOffset": -0.08, "radiusScaleDirt": 1.26, "widthScaleDirt": 1.26, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.55387, -0.47503, 0.92467], "collPos": [0.50387, -0.47503, 0.92467], "radius": 0.32, "width": 0.34, "widthCollOffset": -0.05, "radiusScaleDirt": 1.26, "widthScaleDirt": 1.26, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.55387, -0.44318, -0.17613], "collPos": [-0.47387, -0.44318, -0.17613], "radius": 0.35, "width": 0.38, "widthCollOffset": -0.08, "radiusScaleDirt": 1.26, "widthScaleDirt": 1.26, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.55387, -0.47503, 0.92467], "collPos": [-0.50387, -0.47503, 0.92467], "radius": 0.32, "width": 0.34, "widthCollOffset": -0.05, "radiusScaleDirt": 1.26, "widthScaleDirt": 1.26, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.1077, "rearTrack": 1.1077, "wheelbase": 1.1008, "frontRadius": 0.32, "rearRadius": 0.35, "minTireBottomY": -0.79503 } }, { "id": "H2o", "name": "Cloud 9", "rideType": "Kart", "performanceType": "V10", "bodyScale": 1.0, "bodyWidthRate": 1.15, "bodyLengthRate": 1.1, "entity": { "width": 1.38, "length": 2.09, "height": 1.78, "horizCapsule": { "a": [0.0, 0.0, 0.355], "b": [0.0, 0.0, -0.355], "r": 0.69 }, "vertCapsule": { "a": [0.0, 0.59, 0.0], "b": [0.0, -0.59, 0.0], "r": 0.3 } }, "sensor": { "width": 1.58, "length": 2.29, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.355], "b": [0.0, -0.1, -0.355], "r": 0.79 }, "sphere": { "center": [0.0, 0.32, 0.0], "r": 0.79 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.25, "dirtOffsetY": 0.0 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.47658, -0.4862, -0.17871], "collPos": [0.47658, -0.4862, -0.17871], "radius": 0.2, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.47658, -0.48625, 0.74667], "collPos": [0.47658, -0.48625, 0.74667], "radius": 0.2, "width": 0.3, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.47658, -0.4862, -0.17871], "collPos": [-0.47658, -0.4862, -0.17871], "radius": 0.2, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.47658, -0.48625, 0.74667], "collPos": [-0.47658, -0.48625, 0.74667], "radius": 0.2, "width": 0.3, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 0.9532, "rearTrack": 0.9532, "wheelbase": 0.9254, "frontRadius": 0.2, "rearRadius": 0.2, "minTireBottomY": -0.68625 } }, { "id": "Sct", "name": "Cute Scoot", "rideType": "BikeDrift", "performanceType": "V12", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [0.8, 0.25, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.39, "dirtOffsetY": -0.2 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.5127, -0.46292], "collPos": [-0.0, -0.5127, -0.46292], "radius": 0.187, "width": 0.1, "widthCollOffset": -0.04, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.51406, 0.6366], "collPos": [0.0, -0.51406, 0.6366], "radius": 0.187, "width": 0.1, "widthCollOffset": -0.03, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.0995, "frontRadius": 0.187, "rearRadius": 0.187, "minTireBottomY": -0.70106 } }, { "id": "Dlp", "name": "Dolphin Dasher", "rideType": "BikeHangOn", "performanceType": "V21", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] }, "wing": { "offset": [0.0, 0.1, 0.0], "size": [3.8, 0.2, 0.4] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.3, "dirtOffsetY": -0.01 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.15, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 0.9 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.33482, -0.45056], "collPos": [-0.0, -0.33482, -0.45056], "radius": 0.285, "width": 0.17, "widthCollOffset": -0.05, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.42319, 0.77788], "collPos": [0.0, -0.42319, 0.77788], "radius": 0.2, "width": 0.11, "widthCollOffset": -0.02, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.2284, "frontRadius": 0.2, "rearRadius": 0.285, "minTireBottomY": -0.62319 } }, { "id": "Snm", "name": "Dread Sled", "rideType": "BikeDrift", "performanceType": "V20", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [0.8, 0.37, 1.5] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.4, "dirtOffsetY": -0.125 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.15, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [0.0, -0.521, -0.40875], "collPos": [0.0, -0.521, -0.40875], "radius": 0.19, "width": 0.3, "widthCollOffset": 0.0, "radiusScaleDirt": 1.35, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.5, -0.521, 0.66492], "collPos": [0.5, -0.521, 0.66492], "radius": 0.17, "width": 0.17, "widthCollOffset": 0.0, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.2, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.5, -0.521, 0.66492], "collPos": [-0.5, -0.521, 0.66492], "radius": 0.17, "width": 0.17, "widthCollOffset": 0.0, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.2, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 3, "frontTrack": 1.0, "rearTrack": 0.0, "wheelbase": 1.0737, "frontRadius": 0.17, "rearRadius": 0.19, "minTireBottomY": -0.711 } }, { "id": "Crp", "name": "Fin Twin", "rideType": "BikeHangOn", "performanceType": "V21", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [0.8, 0.25, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.317, "dirtOffsetY": 0.03 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.34705, -0.4443], "collPos": [-0.0, -0.34705, -0.4443], "radius": 0.29, "width": 0.16, "widthCollOffset": -0.02, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.1, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.40073, 0.76926], "collPos": [0.0, -0.40073, 0.76926], "radius": 0.23, "width": 0.15, "widthCollOffset": -0.05, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.1, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.2136, "frontRadius": 0.23, "rearRadius": 0.29, "minTireBottomY": -0.63705 } }, { "id": "Wtm", "name": "Funky Dorrie", "rideType": "BikeHangOn", "performanceType": "V22", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.15, "entity": { "width": 1.2, "length": 2.185, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.4925], "b": [0.0, 0.0, -0.4925], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.385, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.4925], "b": [0.0, -0.1, -0.4925], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.29, "dirtOffsetY": -0.15 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.40539, 0.98629], "collPos": [0.0, -0.40539, 0.98629], "radius": 0.19, "width": 0.15, "widthCollOffset": -0.03, "radiusScaleDirt": 1.1, "widthScaleDirt": 1.0, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.40637, -0.42404, -0.53565], "collPos": [0.37637, -0.42404, -0.53565], "radius": 0.19, "width": 0.2, "widthCollOffset": -0.03, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.40637, -0.42404, -0.53565], "collPos": [-0.37637, -0.42404, -0.53565], "radius": 0.19, "width": 0.2, "widthCollOffset": -0.03, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }], "wheelSummary": { "count": 3, "frontTrack": 0.0, "rearTrack": 0.8127, "wheelbase": 1.5219, "frontRadius": 0.19, "rearRadius": 0.19, "minTireBottomY": -0.61404 } }, { "id": "Rcc", "name": "Hot Rod", "rideType": "Kart", "performanceType": "V04", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.05, "entity": { "width": 1.2, "length": 1.995, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.3975], "b": [0.0, 0.0, -0.3975], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.195, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.3975], "b": [0.0, -0.1, -0.3975], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.15, 0.07], "size": [1.12, 0.3, 1.99] }, "cabin": { "offset": [0.0, 0.54, -0.31], "size": [0.57, 0.64, 0.55] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.2, "dirtOffsetY": 0.18 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.22, "springLengthMax": 0.5, "springRate": 0.2, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.48868, 0.05251, -0.32331], "collPos": [0.44868, 0.05251, -0.32331], "radius": 0.23, "width": 0.24, "widthCollOffset": -0.04, "radiusScaleDirt": 1.5, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.46165, -0.00931, 0.83734], "collPos": [0.42165, -0.00931, 0.83734], "radius": 0.17, "width": 0.17, "widthCollOffset": -0.04, "radiusScaleDirt": 1.85, "widthScaleDirt": 1.85, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.48868, 0.05251, -0.32331], "collPos": [-0.44868, 0.05251, -0.32331], "radius": 0.23, "width": 0.24, "widthCollOffset": -0.04, "radiusScaleDirt": 1.5, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.46165, -0.00931, 0.83734], "collPos": [-0.42165, -0.00931, 0.83734], "radius": 0.17, "width": 0.17, "widthCollOffset": -0.04, "radiusScaleDirt": 1.85, "widthScaleDirt": 1.85, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 0.9233, "rearTrack": 0.9774, "wheelbase": 1.1606, "frontRadius": 0.17, "rearRadius": 0.23, "minTireBottomY": -0.17931 } }, { "id": "Dkn", "name": "Hyper Pipe", "rideType": "BikeHangOn", "performanceType": "V19", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.34, "dirtOffsetY": -0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.40192, -0.58357], "collPos": [-0.0, -0.40192, -0.58357], "radius": 0.26, "width": 0.13, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.44167, 0.72587], "collPos": [0.0, -0.44167, 0.72587], "radius": 0.22, "width": 0.14, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.6, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.3094, "frontRadius": 0.22, "rearRadius": 0.26, "minTireBottomY": -0.66192 } }, { "id": "Tbt", "name": "Junkyard Hog", "rideType": "BikeDrift", "performanceType": "V16", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.4, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.45, "dirtOffsetY": -0.08 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.2, "damperRate": 1.0 }, "wheels": [{ "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.59734, 0.74822], "collPos": [0.0, -0.59734, 0.74822], "radius": 0.23, "width": 0.14, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.37628, -0.64952, -0.54734], "collPos": [0.37628, -0.64952, -0.54734], "radius": 0.18, "width": 0.32, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.37628, -0.64952, -0.54734], "collPos": [-0.37628, -0.64952, -0.54734], "radius": 0.18, "width": 0.32, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": 0.0 }], "wheelSummary": { "count": 3, "frontTrack": 0.0, "rearTrack": 0.7526, "wheelbase": 1.2956, "frontRadius": 0.23, "rearRadius": 0.18, "minTireBottomY": -0.82952 } }, { "id": "Dmp", "name": "Li'l Dumpy", "rideType": "Kart", "performanceType": "V08", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.165, "dirtOffsetY": 0.2 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.2, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.34489, -0.30518, -0.19217], "collPos": [0.34489, -0.30518, -0.19217], "radius": 0.228, "width": 0.4, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.2, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.53297, -0.2045, 0.82211], "collPos": [0.53297, -0.2045, 0.82211], "radius": 0.32, "width": 0.27, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.34489, -0.30518, -0.19217], "collPos": [-0.34489, -0.30518, -0.19217], "radius": 0.228, "width": 0.4, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.2, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.53297, -0.2045, 0.82211], "collPos": [-0.53297, -0.2045, 0.82211], "radius": 0.32, "width": 0.27, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.0659, "rearTrack": 0.6898, "wheelbase": 1.0143, "frontRadius": 0.32, "rearRadius": 0.228, "minTireBottomY": -0.53318 } }, { "id": "Lob", "name": "Lobster Roller", "rideType": "BikeHangOn", "performanceType": "V23", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [0.75, 0.25, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.21, "dirtOffsetY": 0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.15, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.3074, -0.48121], "collPos": [-0.0, -0.3074, -0.48121], "radius": 0.23, "width": 0.15, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.51199, -0.29781, 1.13921], "collPos": [0.51199, -0.29781, 1.13921], "radius": 0.25, "width": 0.1, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.7, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.51199, -0.29781, 1.13921], "collPos": [-0.51199, -0.29781, 1.13921], "radius": 0.25, "width": 0.1, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.7, "camberBase": 0.0 }], "wheelSummary": { "count": 3, "frontTrack": 1.024, "rearTrack": 0.0, "wheelbase": 1.6204, "frontRadius": 0.25, "rearRadius": 0.23, "minTireBottomY": -0.54781 } }, { "id": "Stm", "name": "Loco Moto", "rideType": "BikeCruiser", "performanceType": "V13", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.265, "dirtOffsetY": -0.08 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.2613, -0.65666], "collPos": [-0.0, -0.2613, -0.65666], "radius": 0.33, "width": 0.11, "widthCollOffset": 0.0, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.2, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [-0.0, -0.26091, 0.79076], "collPos": [-0.0, -0.26091, 0.79076], "radius": 0.33, "width": 0.11, "widthCollOffset": 0.0, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.1, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.4474, "frontRadius": 0.33, "rearRadius": 0.33, "minTireBottomY": -0.5913 } }, { "id": "Mhb", "name": "Mach Rocket", "rideType": "BikeHangOn", "performanceType": "V17", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.3, "dirtOffsetY": 0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.36316, -0.42473], "collPos": [-0.0, -0.36316, -0.42473], "radius": 0.275, "width": 0.13, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.45, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.39527, 0.76716], "collPos": [0.0, -0.39527, 0.76716], "radius": 0.245, "width": 0.1, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.45, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.1919, "frontRadius": 0.245, "rearRadius": 0.275, "minTireBottomY": -0.64027 } }, { "id": "Blk", "name": "Mecha Trike", "rideType": "Kart", "performanceType": "V11", "bodyScale": 1.0, "bodyWidthRate": 1.3, "bodyLengthRate": 1.1, "entity": { "width": 1.56, "length": 2.09, "height": 1.96, "horizCapsule": { "a": [0.0, 0.0, 0.265], "b": [0.0, 0.0, -0.265], "r": 0.78 }, "vertCapsule": { "a": [0.0, 0.68, 0.0], "b": [0.0, -0.68, 0.0], "r": 0.3 } }, "sensor": { "width": 1.76, "length": 2.29, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.265], "b": [0.0, -0.1, -0.265], "r": 0.88 }, "sphere": { "center": [0.0, 0.14, 0.0], "r": 0.88 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.1, 0.4, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.4, "dirtOffsetY": -0.3 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [0.0, -0.51048, -0.39753], "collPos": [0.0, -0.51048, -0.39753], "radius": 0.21, "width": 0.21, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.3, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.655, -0.48, 0.85849], "collPos": [0.655, -0.48, 0.85849], "radius": 0.233, "width": 0.21, "widthCollOffset": 0.0, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.25, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.655, -0.48, 0.85849], "collPos": [-0.655, -0.48, 0.85849], "radius": 0.233, "width": 0.21, "widthCollOffset": 0.0, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.25, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 3, "frontTrack": 1.31, "rearTrack": 0.0, "wheelbase": 1.256, "frontRadius": 0.233, "rearRadius": 0.21, "minTireBottomY": -0.72048 } }, { "id": "Skl", "name": "Pipe Frame", "rideType": "Kart", "performanceType": "V00", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 0.8, "entity": { "width": 1.2, "length": 1.52, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.16], "b": [0.0, 0.0, -0.16], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 1.72, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.16], "b": [0.0, -0.1, -0.16], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.1735, "dirtOffsetY": 0.12 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.25, "springLengthMax": 0.5, "springRate": 0.2, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.45508, -0.02155, -0.12065], "collPos": [0.41508, -0.02155, -0.12065], "radius": 0.2018, "width": 0.2, "widthCollOffset": -0.04, "radiusScaleDirt": 1.5, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.42831, -0.04716, 0.7319], "collPos": [0.38831, -0.04716, 0.7319], "radius": 0.16815, "width": 0.18, "widthCollOffset": -0.04, "radiusScaleDirt": 1.5, "widthScaleDirt": 1.6, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.45508, -0.02155, -0.12065], "collPos": [-0.41508, -0.02155, -0.12065], "radius": 0.2018, "width": 0.2, "widthCollOffset": -0.04, "radiusScaleDirt": 1.5, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.42831, -0.04716, 0.7319], "collPos": [-0.38831, -0.04716, 0.7319], "radius": 0.16815, "width": 0.18, "widthCollOffset": -0.04, "radiusScaleDirt": 1.5, "widthScaleDirt": 1.6, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 0.8566, "rearTrack": 0.9102, "wheelbase": 0.8526, "frontRadius": 0.16815, "rearRadius": 0.2018, "minTireBottomY": -0.22335 } }, { "id": "Rbn", "name": "Plushbuggy", "rideType": "Kart", "performanceType": "", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.15, "entity": { "width": 1.2, "length": 2.185, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.4925], "b": [0.0, 0.0, -0.4925], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.385, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.4925], "b": [0.0, -0.1, -0.4925], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.15, "dirtOffsetY": 0.08 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.2, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.46361, -0.06049, -0.29504], "collPos": [0.43361, -0.06049, -0.29504], "radius": 0.18, "width": 0.145, "widthCollOffset": -0.03, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.46361, -0.06049, 0.79422], "collPos": [0.43361, -0.06049, 0.79422], "radius": 0.18, "width": 0.15, "widthCollOffset": -0.03, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.8, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.46361, -0.06049, -0.29504], "collPos": [-0.43361, -0.06049, -0.29504], "radius": 0.18, "width": 0.145, "widthCollOffset": -0.03, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.46361, -0.06049, 0.79422], "collPos": [-0.43361, -0.06049, 0.79422], "radius": 0.18, "width": 0.15, "widthCollOffset": -0.03, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.8, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 0.9272, "rearTrack": 0.9272, "wheelbase": 1.0893, "frontRadius": 0.18, "rearRadius": 0.18, "minTireBottomY": -0.24049 } }, { "id": "Hvc", "name": "R.O.B. H.O.G.", "rideType": "BikeHangOn", "performanceType": "V17", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.327, "dirtOffsetY": -0.06 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.38468, -0.43674], "collPos": [-0.0, -0.38468, -0.43674], "radius": 0.275, "width": 0.2, "widthCollOffset": -0.1, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [-0.0, -0.42264, 0.82522], "collPos": [-0.0, -0.42264, 0.82522], "radius": 0.245, "width": 0.2, "widthCollOffset": -0.12, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.262, "frontRadius": 0.245, "rearRadius": 0.275, "minTireBottomY": -0.66764 } }, { "id": "Rlb", "name": "Rally Bike", "rideType": "BikeDrift", "performanceType": "V19", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.25, 0.0], "axleHeight": { "baseOffsetY": -0.4, "dirtOffsetY": 0.0 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.175, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.48435, -0.50159], "collPos": [-0.0, -0.48435, -0.50159], "radius": 0.27, "width": 0.16, "widthCollOffset": -0.04, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.48228, 0.70349], "collPos": [0.0, -0.48228, 0.70349], "radius": 0.265, "width": 0.1, "widthCollOffset": -0.02, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.2051, "frontRadius": 0.265, "rearRadius": 0.27, "minTireBottomY": -0.75435 } }, { "id": "Rlk", "name": "Rally Kart", "rideType": "Kart", "performanceType": "V07", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.2, 0.05], "size": [1.0, 0.3, 1.85] }, "cabin": { "offset": [0.0, 0.5, -0.2], "size": [0.5, 0.59, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, -0.1, 0.0], "axleHeight": { "baseOffsetY": 0.035, "dirtOffsetY": 0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.15, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.47468, -0.11165, -0.36233], "collPos": [0.44468, -0.11165, -0.36233], "radius": 0.215, "width": 0.18, "widthCollOffset": -0.03, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.47468, -0.11165, 0.80492], "collPos": [0.44468, -0.11165, 0.80492], "radius": 0.215, "width": 0.18, "widthCollOffset": -0.03, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 1.0, "camberBase": -0.5 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.47468, -0.11165, -0.36233], "collPos": [-0.44468, -0.11165, -0.36233], "radius": 0.215, "width": 0.18, "widthCollOffset": -0.03, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.47468, -0.11165, 0.80492], "collPos": [-0.44468, -0.11165, 0.80492], "radius": 0.215, "width": 0.18, "widthCollOffset": -0.03, "radiusScaleDirt": 1.55, "widthScaleDirt": 1.8, "steerDir": 1.0, "camberBase": -0.5 }], "wheelSummary": { "count": 4, "frontTrack": 0.9494, "rearTrack": 0.9494, "wheelbase": 1.1672, "frontRadius": 0.215, "rearRadius": 0.215, "minTireBottomY": -0.32665 } }, { "id": "Alt", "name": "Rallygator", "rideType": "BikeHangOn", "performanceType": "V18", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.2, "entity": { "width": 1.2, "length": 2.28, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.54], "b": [0.0, 0.0, -0.54], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.48, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.54], "b": [0.0, -0.1, -0.54], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.25, "dirtOffsetY": -0.095 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [0.0, -0.3047, -0.78476], "collPos": [0.0, -0.3047, -0.78476], "radius": 0.27, "width": 0.32, "widthCollOffset": -0.08, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.35, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.51255, -0.27633, 0.82613], "collPos": [0.46255, -0.27633, 0.82613], "radius": 0.29, "width": 0.365, "widthCollOffset": -0.05, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.51255, -0.27633, 0.82613], "collPos": [-0.46255, -0.27633, 0.82613], "radius": 0.29, "width": 0.365, "widthCollOffset": -0.05, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.3, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 3, "frontTrack": 1.0251, "rearTrack": 0.0, "wheelbase": 1.6109, "frontRadius": 0.29, "rearRadius": 0.27, "minTireBottomY": -0.5747 } }, { "id": "Mov", "name": "Reel Racer", "rideType": "Kart", "performanceType": "V02", "bodyScale": 1.0, "bodyWidthRate": 1.05, "bodyLengthRate": 1.15, "entity": { "width": 1.26, "length": 2.185, "height": 1.66, "horizCapsule": { "a": [0.0, 0.0, 0.4625], "b": [0.0, 0.0, -0.4625], "r": 0.63 }, "vertCapsule": { "a": [0.0, 0.53, 0.0], "b": [0.0, -0.53, 0.0], "r": 0.3 } }, "sensor": { "width": 1.46, "length": 2.385, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.4625], "b": [0.0, -0.1, -0.4625], "r": 0.73 }, "sphere": { "center": [0.0, 0.44, 0.0], "r": 0.73 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.03, "dirtOffsetY": -0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.55005, -0.06483, -0.33284], "collPos": [0.55005, -0.06483, -0.33284], "radius": 0.24, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.55, -0.0661, 0.80492], "collPos": [0.55, -0.0661, 0.80492], "radius": 0.24, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.6, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.55005, -0.06483, -0.33284], "collPos": [-0.55005, -0.06483, -0.33284], "radius": 0.24, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.54999, -0.06498, 0.80492], "collPos": [-0.54999, -0.06498, 0.80492], "radius": 0.24, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.6, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.1, "rearTrack": 1.1001, "wheelbase": 1.1378, "frontRadius": 0.24, "rearRadius": 0.24, "minTireBottomY": -0.3061 } }, { "id": "Ocn", "name": "Ribbit Revster", "rideType": "Kart", "performanceType": "V10", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.16, 0.0], "size": [0.8, 0.32, 1.8] }, "cabin": { "offset": [0.0, 0.4, 0.0], "size": [0.5, 0.65, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, -0.1, 0.0], "axleHeight": { "baseOffsetY": 0.11, "dirtOffsetY": 0.08 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.22, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.43157, -0.03483, -0.25749], "collPos": [0.41157, -0.03483, -0.25749], "radius": 0.195, "width": 0.12, "widthCollOffset": -0.02, "radiusScaleDirt": 1.6, "widthScaleDirt": 2.2, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.49841, -0.03483, 0.89711], "collPos": [0.47841, -0.03483, 0.89711], "radius": 0.195, "width": 0.12, "widthCollOffset": -0.02, "radiusScaleDirt": 1.6, "widthScaleDirt": 2.2, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.43157, -0.03483, -0.25749], "collPos": [-0.41157, -0.03483, -0.25749], "radius": 0.195, "width": 0.12, "widthCollOffset": -0.02, "radiusScaleDirt": 1.6, "widthScaleDirt": 2.2, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.49841, -0.03483, 0.89711], "collPos": [-0.47841, -0.03483, 0.89711], "radius": 0.195, "width": 0.12, "widthCollOffset": -0.02, "radiusScaleDirt": 1.6, "widthScaleDirt": 2.2, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 0.9968, "rearTrack": 0.8631, "wheelbase": 1.1546, "frontRadius": 0.195, "rearRadius": 0.195, "minTireBottomY": -0.22983 } }, { "id": "Pfm", "name": "Roadster Royale", "rideType": "Kart", "performanceType": "V04", "bodyScale": 1.0, "bodyWidthRate": 1.1, "bodyLengthRate": 1.1, "entity": { "width": 1.32, "length": 2.09, "height": 1.72, "horizCapsule": { "a": [0.0, 0.0, 0.385], "b": [0.0, 0.0, -0.385], "r": 0.66 }, "vertCapsule": { "a": [0.0, 0.56, 0.0], "b": [0.0, -0.56, 0.0], "r": 0.3 } }, "sensor": { "width": 1.52, "length": 2.29, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.385], "b": [0.0, -0.1, -0.385], "r": 0.76 }, "sphere": { "center": [0.0, 0.38, 0.0], "r": 0.76 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.2, 0.05], "size": [1.14, 0.3, 2.06] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, -0.12, 0.0], "axleHeight": { "baseOffsetY": 0.213, "dirtOffsetY": 0.15 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.5, "springRate": 0.2, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.63353, 0.09588, -0.42381], "collPos": [0.63353, 0.09588, -0.42381], "radius": 0.25, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.57285, 0.0467, 0.76569], "collPos": [0.57285, 0.0467, 0.76569], "radius": 0.2, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.63353, 0.09588, -0.42381], "collPos": [-0.63353, 0.09588, -0.42381], "radius": 0.25, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.57285, 0.0467, 0.76569], "collPos": [-0.57285, 0.0467, 0.76569], "radius": 0.2, "width": 0.2, "widthCollOffset": 0.0, "radiusScaleDirt": 1.4, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.1457, "rearTrack": 1.2671, "wheelbase": 1.1895, "frontRadius": 0.2, "rearRadius": 0.25, "minTireBottomY": -0.15412 } }, { "id": "Stb", "name": "Standard Bike", "rideType": "BikeDrift", "performanceType": "V12", "bodyScale": 1.0, "bodyWidthRate": 0.8, "bodyLengthRate": 1.0, "entity": { "width": 0.96, "length": 1.9, "height": 1.36, "horizCapsule": { "a": [0.0, 0.0, 0.47], "b": [0.0, 0.0, -0.47], "r": 0.48 }, "vertCapsule": { "a": [0.0, 0.38, 0.0], "b": [0.0, -0.38, 0.0], "r": 0.3 } }, "sensor": { "width": 1.16, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.47], "b": [0.0, -0.1, -0.47], "r": 0.58 }, "sphere": { "center": [0.0, 0.74, 0.0], "r": 0.58 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.5, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.2, 0.0], "axleHeight": { "baseOffsetY": -0.389, "dirtOffsetY": -0.02 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.16, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.45062, -0.46867], "collPos": [-0.0, -0.45062, -0.46867], "radius": 0.27, "width": 0.12, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [1e-05, -0.45195, 0.69223], "collPos": [1e-05, -0.45195, 0.69223], "radius": 0.27, "width": 0.08, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.1609, "frontRadius": 0.27, "rearRadius": 0.27, "minTireBottomY": -0.72195 } }, { "id": "Stk", "name": "Standard Kart", "rideType": "Kart", "performanceType": "", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.1, -0.025], "size": [0.68, 0.22, 1.5] }, "cabin": { "offset": [0.0, 0.3, 0.0], "size": [0.4, 0.6, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, -0.12, 0.0], "axleHeight": { "baseOffsetY": 0.07, "dirtOffsetY": -0.05 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.1, "springLengthMax": 0.45, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.48978, -0.00232, -0.2878], "collPos": [0.46978, -0.00232, -0.2878], "radius": 0.25, "width": 0.23, "widthCollOffset": -0.02, "radiusScaleDirt": 1.36, "widthScaleDirt": 1.38, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.47488, -0.03336, 0.77515], "collPos": [0.45488, -0.03336, 0.77515], "radius": 0.225, "width": 0.2, "widthCollOffset": -0.02, "radiusScaleDirt": 1.36, "widthScaleDirt": 1.38, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.48978, -0.00232, -0.2878], "collPos": [-0.46978, -0.00232, -0.2878], "radius": 0.25, "width": 0.23, "widthCollOffset": -0.02, "radiusScaleDirt": 1.36, "widthScaleDirt": 1.38, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.47488, -0.03336, 0.77515], "collPos": [-0.45488, -0.03336, 0.77515], "radius": 0.225, "width": 0.2, "widthCollOffset": -0.02, "radiusScaleDirt": 1.36, "widthScaleDirt": 1.38, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 0.9498, "rearTrack": 0.9796, "wheelbase": 1.063, "frontRadius": 0.225, "rearRadius": 0.25, "minTireBottomY": -0.25836 } }, { "id": "Esp", "name": "Stellar Sled", "rideType": "Kart", "performanceType": "V24", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.15, "entity": { "width": 1.2, "length": 2.185, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.4925], "b": [0.0, 0.0, -0.4925], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.385, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.4925], "b": [0.0, -0.1, -0.4925], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.25, 2.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.06, "dirtOffsetY": -0.2 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.42044, -0.21556, -0.51204], "collPos": [0.39044, -0.21556, -0.51204], "radius": 0.143, "width": 0.18, "widthCollOffset": -0.03, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.25, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.53533, -0.11702, 0.95818], "collPos": [0.53533, -0.11702, 0.95818], "radius": 0.22, "width": 0.17, "widthCollOffset": 0.0, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.25, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.42044, -0.21556, -0.51204], "collPos": [-0.39044, -0.21556, -0.51204], "radius": 0.143, "width": 0.18, "widthCollOffset": -0.03, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.25, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.53533, -0.11702, 0.95818], "collPos": [-0.53533, -0.11702, 0.95818], "radius": 0.22, "width": 0.17, "widthCollOffset": 0.0, "radiusScaleDirt": 1.25, "widthScaleDirt": 1.25, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.0707, "rearTrack": 0.8409, "wheelbase": 1.4702, "frontRadius": 0.22, "rearRadius": 0.143, "minTireBottomY": -0.35856 } }, { "id": "Hrl", "name": "Tiny Titan", "rideType": "Kart", "performanceType": "V08", "bodyScale": 1.0, "bodyWidthRate": 1.05, "bodyLengthRate": 1.05, "entity": { "width": 1.26, "length": 1.995, "height": 1.66, "horizCapsule": { "a": [0.0, 0.0, 0.3675], "b": [0.0, 0.0, -0.3675], "r": 0.63 }, "vertCapsule": { "a": [0.0, 0.53, 0.0], "b": [0.0, -0.53, 0.0], "r": 0.3 } }, "sensor": { "width": 1.46, "length": 2.195, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.3675], "b": [0.0, -0.1, -0.3675], "r": 0.73 }, "sphere": { "center": [0.0, 0.44, 0.0], "r": 0.73 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.219, "dirtOffsetY": -0.12 }, "suspension": { "springLengthNormal": 0.56, "springLengthMin": 0.0, "springLengthMax": 0.5, "springRate": 0.056, "damperRate": 0.6 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.54541, -0.27439, -0.22683], "collPos": [0.47541, -0.27439, -0.22683], "radius": 0.28, "width": 0.22, "widthCollOffset": -0.07, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.54541, -0.27439, 0.7728], "collPos": [0.47541, -0.27439, 0.7728], "radius": 0.28, "width": 0.22, "widthCollOffset": -0.07, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.6, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.54541, -0.27439, -0.22683], "collPos": [-0.47541, -0.27439, -0.22683], "radius": 0.28, "width": 0.22, "widthCollOffset": -0.07, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.6, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.54541, -0.27439, 0.7728], "collPos": [-0.47541, -0.27439, 0.7728], "radius": 0.28, "width": 0.22, "widthCollOffset": -0.07, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.6, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.0908, "rearTrack": 1.0908, "wheelbase": 0.9996, "frontRadius": 0.28, "rearRadius": 0.28, "minTireBottomY": -0.55439 } }, { "id": "Rcb", "name": "Tune Thumper", "rideType": "BikeDrift", "performanceType": "V12", "bodyScale": 1.0, "bodyWidthRate": 1.0, "bodyLengthRate": 1.0, "entity": { "width": 1.2, "length": 1.9, "height": 1.6, "horizCapsule": { "a": [0.0, 0.0, 0.35], "b": [0.0, 0.0, -0.35], "r": 0.6 }, "vertCapsule": { "a": [0.0, 0.5, 0.0], "b": [0.0, -0.5, 0.0], "r": 0.3 } }, "sensor": { "width": 1.4, "length": 2.1, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.35], "b": [0.0, -0.1, -0.35], "r": 0.7 }, "sphere": { "center": [0.0, 0.5, 0.0], "r": 0.7 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [0.8, 0.25, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.34, "dirtOffsetY": -0.02 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.22, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.492, -0.321], "collPos": [-0.0, -0.492, -0.321], "radius": 0.215, "width": 0.123, "widthCollOffset": 0.0, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.1, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [-0.0, -0.492, 0.39893], "collPos": [-0.0, -0.492, 0.39893], "radius": 0.215, "width": 0.101, "widthCollOffset": 0.0, "radiusScaleDirt": 1.2, "widthScaleDirt": 1.1, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 0.7199, "frontRadius": 0.215, "rearRadius": 0.215, "minTireBottomY": -0.707 } }, { "id": "Amb", "name": "W-Twin Chopper", "rideType": "BikeCruiser", "performanceType": "V15", "bodyScale": 1.0, "bodyWidthRate": 0.9, "bodyLengthRate": 1.1, "entity": { "width": 1.08, "length": 2.09, "height": 1.48, "horizCapsule": { "a": [0.0, 0.0, 0.505], "b": [0.0, 0.0, -0.505], "r": 0.54 }, "vertCapsule": { "a": [0.0, 0.44, 0.0], "b": [0.0, -0.44, 0.0], "r": 0.3 } }, "sensor": { "width": 1.28, "length": 2.29, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.505], "b": [0.0, -0.1, -0.505], "r": 0.64 }, "sphere": { "center": [0.0, 0.62, 0.0], "r": 0.64 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.0, 0.0], "size": [1.0, 0.1, 1.0] }, "cabin": { "offset": [0.0, 0.5, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": -0.2, "dirtOffsetY": -0.2 }, "suspension": { "springLengthNormal": 0.45, "springLengthMin": 0.2, "springLengthMax": 0.5, "springRate": 0.1, "damperRate": 1.0 }, "wheels": [{ "bone": "B_Tire", "axle": "rear", "side": "center", "pos": [-0.0, -0.15147, -0.96851], "collPos": [-0.0, -0.15147, -0.96851], "radius": 0.38, "width": 0.4, "widthCollOffset": -0.16, "radiusScaleDirt": 1.1, "widthScaleDirt": 1.35, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "F_Tire", "axle": "front", "side": "center", "pos": [0.0, -0.23674, 0.90837], "collPos": [0.0, -0.23674, 0.90837], "radius": 0.32, "width": 0.1, "widthCollOffset": 0.0, "radiusScaleDirt": 1.15, "widthScaleDirt": 1.2, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 2, "frontTrack": 0.0, "rearTrack": 0.0, "wheelbase": 1.8769, "frontRadius": 0.32, "rearRadius": 0.38, "minTireBottomY": -0.55674 } }, { "id": "Snd", "name": "Zoom Buggy", "rideType": "Kart", "performanceType": "V07", "bodyScale": 1.0, "bodyWidthRate": 1.1, "bodyLengthRate": 1.1, "entity": { "width": 1.32, "length": 2.09, "height": 1.72, "horizCapsule": { "a": [0.0, 0.0, 0.385], "b": [0.0, 0.0, -0.385], "r": 0.66 }, "vertCapsule": { "a": [0.0, 0.56, 0.0], "b": [0.0, -0.56, 0.0], "r": 0.3 } }, "sensor": { "width": 1.52, "length": 2.29, "height": 2.0, "horizCapsule": { "a": [0.0, -0.1, 0.385], "b": [0.0, -0.1, -0.385], "r": 0.76 }, "sphere": { "center": [0.0, 0.38, 0.0], "r": 0.76 } }, "slipstream": { "halfExtents": [0.75, 1.0, 2.5], "size": [1.5, 2.0, 5.0], "convexRadius": 0.05 }, "localCollisionBox": { "body": { "offset": [0.0, 0.2, -0.1], "size": [1.0, 0.2, 1.6] }, "cabin": { "offset": [0.0, 0.4, 0.0], "size": [0.5, 0.5, 0.5] }, "float": { "offset": [0.0, 0.5, 0.0], "size": [0.01, 0.01, 0.01] } }, "modelOffset": [0.0, 0.0, 0.0], "axleHeight": { "baseOffsetY": 0.03125, "dirtOffsetY": -0.12 }, "suspension": { "springLengthNormal": 0.49, "springLengthMin": 0.05, "springLengthMax": 0.5, "springRate": 0.08, "damperRate": 0.6 }, "wheels": [{ "bone": "LB_Tire", "axle": "rear", "side": "left", "pos": [0.55, 0.01664, -0.30959], "collPos": [0.55, 0.01664, -0.30959], "radius": 0.29, "width": 0.21, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "LF_Tire", "axle": "front", "side": "left", "pos": [0.5791, -0.01674, 1.11893], "collPos": [0.5791, -0.01674, 1.11893], "radius": 0.26, "width": 0.11, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.45, "steerDir": 1.0, "camberBase": 0.0 }, { "bone": "RB_Tire", "axle": "rear", "side": "right", "pos": [-0.55, 0.01664, -0.30959], "collPos": [-0.55, 0.01664, -0.30959], "radius": 0.29, "width": 0.21, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.4, "steerDir": 0.0, "camberBase": 0.0 }, { "bone": "RF_Tire", "axle": "front", "side": "right", "pos": [-0.5791, -0.01674, 1.11893], "collPos": [-0.5791, -0.01674, 1.11893], "radius": 0.26, "width": 0.11, "widthCollOffset": 0.0, "radiusScaleDirt": 1.3, "widthScaleDirt": 1.45, "steerDir": 1.0, "camberBase": 0.0 }], "wheelSummary": { "count": 4, "frontTrack": 1.1582, "rearTrack": 1.1, "wheelbase": 1.4285, "frontRadius": 0.26, "rearRadius": 0.29, "minTireBottomY": -0.27674 } }] };
+
+    const PALETTES = {
+      warm: {
+        entity: { stroke: '#ff5a2f', fill: 'rgba(255, 90, 47, 0.16)' },
+        wheelSph: { stroke: '#ffbe2e', fill: 'rgba(255, 190, 46, 0.14)' },
+        localBox: { stroke: '#ff5c8a', fill: 'rgba(255, 92, 138, 0.14)' },
+        sensor: { stroke: '#ff9642', fill: 'rgba(255, 150, 66, 0.09)' },
+        slipstream: { stroke: '#ffe066', fill: 'rgba(255, 224, 102, 0.07)' }
+      },
+      cold: {
+        entity: { stroke: '#1cc8ff', fill: 'rgba(28, 200, 255, 0.16)' },
+        wheelSph: { stroke: '#2ef2b8', fill: 'rgba(46, 242, 184, 0.14)' },
+        localBox: { stroke: '#7b8cff', fill: 'rgba(123, 140, 255, 0.14)' },
+        sensor: { stroke: '#66e0ff', fill: 'rgba(102, 224, 255, 0.09)' },
+        slipstream: { stroke: '#b388ff', fill: 'rgba(179, 136, 255, 0.07)' }
+      }
+    };
+
+    const VEHICLE_ORDER = [
+      'Amb', 'Mov',
+      'Mhb', 'Hvc', 'Kgs', 'Bds', 'Mqn', 'Pfm', 'Rcc', 'Bsn', 'Bil',
+      'Snm', 'Kpv', 'Bul', 'Hrl', 'Dmp',
+      'Esp'
+    ];
+    DATA.vehicles.sort((a, b) => {
+      const ia = VEHICLE_ORDER.indexOf(a.id);
+      const ib = VEHICLE_ORDER.indexOf(b.id);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    const LAYERS = [
+      { key: 'entity', label: 'Vehicle_Entity', desc: 'World, wallride, rail, pole, obstacle, racer', on: true },
+      { key: 'sensor', label: 'Vehicle_Sensor', desc: 'Item, item box, coin', on: false },
+      { key: 'slipstream', label: 'Vehicle_SlipStream', desc: 'Draft zone', on: false },
+      { key: 'localBox', label: 'LocalCollisionBox', desc: 'Visual body/cabin/wing anti-clip', on: false },
+      { key: 'wheelSph', label: 'VehicleTire', desc: 'Suspension visual (zero gameplay collision)', on: false }
+    ];
+
+    const TIER_SCALE = { small: 0.85, medium: 1.00, large: 1.10 };
+
+    const state = {
+      showA: true,
+      idxA: DATA.vehicles.findIndex(v => v.id === 'Mhb'),
+      tierA: 'small',
+      showB: false,
+      idxB: DATA.vehicles.findIndex(v => v.id === 'Hvc'),
+      tierB: 'small',
+      layers: Object.fromEntries(LAYERS.map(l => [l.key, l.on])),
+      dirt: false,
+      ortho: false,
+      shaded: true,
+      cam: { yaw: 0.62, pitch: 0.34, dist: 5.2, target: [0, 0.72, 0.1] }
+    };
+    if (state.idxA < 0) state.idxA = 0;
+    if (state.idxB < 0) state.idxB = 1;
+
+    // --- Populate UI ---
+    const selA = document.getElementById('selA');
+    const selB = document.getElementById('selB');
+    DATA.vehicles.forEach((v, i) => {
+      const txt = `${v.name} (${v.id}) · ${v.wheelSummary.count}w`;
+      selA.add(new Option(txt, i));
+      selB.add(new Option(txt, i));
+    });
+    selA.value = state.idxA;
+    selB.value = state.idxB;
+
+    selA.onchange = () => { state.idxA = +selA.value; updateHUD(); render(); };
+    selB.onchange = () => { state.idxB = +selB.value; updateHUD(); render(); };
+
+    const enableA = document.getElementById('enableA');
+    enableA.onchange = () => {
+      state.showA = enableA.checked;
+      document.getElementById('cardA').classList.toggle('disabled', !state.showA);
+      updateHUD(); render();
+    };
+
+    const enableB = document.getElementById('enableB');
+    document.getElementById('cardB').classList.toggle('disabled', !state.showB);
+    enableB.onchange = () => {
+      state.showB = enableB.checked;
+      document.getElementById('cardB').classList.toggle('disabled', !state.showB);
+      updateHUD(); render();
+    };
+
+    function setupTierButtons(containerId, key) {
+      const el = document.getElementById(containerId);
+      el.querySelectorAll('.tier-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tier === state[key]);
+        btn.onclick = () => {
+          state[key] = btn.dataset.tier;
+          el.querySelectorAll('.tier-btn').forEach(b => b.classList.toggle('active', b === btn));
+          updateHUD(); render();
+        };
+      });
+    }
+    setupTierButtons('tierA', 'tierA');
+    setupTierButtons('tierB', 'tierB');
+
+    const togglesEl = document.getElementById('layerToggles');
+    LAYERS.forEach(l => {
+      const row = document.createElement('label');
+      row.className = 'toggle-row';
+      row.innerHTML = `
+    <span class="toggle-left">
+      <input type="checkbox" ${l.on ? 'checked' : ''} data-layer="${l.key}" />
+      <span>${l.label}</span>
+      <span class="sub-tag">${l.desc}</span>
+    </span>
+    <span class="swatches">
+      <span class="sw" style="background:${PALETTES.warm[l.key].stroke}"></span>
+      <span class="sw" style="background:${PALETTES.cold[l.key].stroke}"></span>
+    </span>`;
+      row.querySelector('input').onchange = e => {
+        state.layers[l.key] = e.target.checked;
+        render();
+      };
+      togglesEl.appendChild(row);
+    });
+
+    document.querySelectorAll('.vbtn[data-view]').forEach(btn => {
+      btn.onclick = () => {
+        const v = btn.dataset.view;
+        state.cam.target = [0, 0.72, 0.1];
+        if (v === 'iso') { state.cam.yaw = 0.62; state.cam.pitch = 0.34; state.cam.dist = 5.2; }
+        if (v === 'front') { state.cam.yaw = 0.0; state.cam.pitch = 0.0; state.cam.dist = 4.6; }
+        if (v === 'side') { state.cam.yaw = Math.PI / 2; state.cam.pitch = 0.0; state.cam.dist = 5.0; }
+        if (v === 'top') { state.cam.yaw = 0.0; state.cam.pitch = Math.PI / 2 - 0.001; state.cam.dist = 5.4; }
+        render();
+      };
+    });
+
+    const btnOrtho = document.getElementById('btnOrtho');
+    btnOrtho.onclick = () => {
+      state.ortho = !state.ortho;
+      btnOrtho.textContent = state.ortho ? 'Ortho' : 'Persp';
+      btnOrtho.classList.toggle('active', state.ortho);
+      render();
+    };
+
+    const btnFill = document.getElementById('btnFill');
+    btnFill.classList.add('active');
+    btnFill.onclick = () => {
+      state.shaded = !state.shaded;
+      btnFill.textContent = state.shaded ? 'Shaded' : 'Wire';
+      btnFill.classList.toggle('active', state.shaded);
+      render();
+    };
+
+    document.querySelectorAll('#surfRow .surf-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.dirt = btn.dataset.dirt === '1';
+        document.querySelectorAll('#surfRow .surf-btn').forEach(b => b.classList.toggle('active', b === btn));
+        updateHUD(); render();
+      };
+    });
+
+    // --- 3D Canvas Math & Camera ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      render();
+    }
+    window.addEventListener('resize', resize);
+
+    let dragMode = null, lastX = 0, lastY = 0;
+    const activePointers = new Map();
+    let pinchDistance = 0, pinchCenter = null;
+
+    function panCamera(dx, dy) {
+      const panSpeed = state.cam.dist * 0.0016;
+      const cy = Math.cos(state.cam.yaw), sy = Math.sin(state.cam.yaw);
+      const sp = Math.sin(state.cam.pitch), cp = Math.cos(state.cam.pitch);
+      const rx = cy, rz = -sy;
+      const ux = -sy * sp, uy = cp, uz = -cy * sp;
+      state.cam.target[0] -= (dx * rx - dy * ux) * panSpeed;
+      state.cam.target[1] += (dy * uy) * panSpeed;
+      state.cam.target[2] -= (dx * rz - dy * uz) * panSpeed;
+    }
+
+    function pointerCenterAndDistance() {
+      const pts = [...activePointers.values()];
+      if (pts.length < 2) return null;
+      const a = pts[0], b = pts[1];
+      return {
+        center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        distance: Math.hypot(b.x - a.x, b.y - a.y)
+      };
+    }
+
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
+      e.preventDefault();
+      canvas.setPointerCapture?.(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button, shiftKey: e.shiftKey });
+      if (activePointers.size === 1) {
+        dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+        lastX = e.clientX; lastY = e.clientY;
+      } else if (activePointers.size === 2) {
+        dragMode = 'touch-pan-zoom';
+        const gesture = pointerCenterAndDistance();
+        pinchDistance = gesture.distance;
+        pinchCenter = gesture.center;
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (!activePointers.has(e.pointerId)) return;
+      e.preventDefault();
+      activePointers.set(e.pointerId, { ...activePointers.get(e.pointerId), x: e.clientX, y: e.clientY });
+      if (activePointers.size >= 2) {
+        const gesture = pointerCenterAndDistance();
+        if (!gesture) return;
+        if (pinchDistance > 0) {
+          const ratio = pinchDistance / Math.max(1, gesture.distance);
+          state.cam.dist = Math.max(1.6, Math.min(20, state.cam.dist * ratio));
+        }
+        if (pinchCenter) panCamera(gesture.center.x - pinchCenter.x, gesture.center.y - pinchCenter.y);
+        pinchDistance = gesture.distance;
+        pinchCenter = gesture.center;
+      } else if (dragMode) {
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (dragMode === 'orbit') {
+          state.cam.yaw -= dx * 0.0075;
+          state.cam.pitch = Math.max(-Math.PI / 2 + 0.001, Math.min(Math.PI / 2 - 0.001, state.cam.pitch + dy * 0.0075));
+        } else {
+          panCamera(dx, dy);
+        }
+        lastX = e.clientX; lastY = e.clientY;
+      }
+      render();
+    });
+
+    function endPointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 1) {
+        const remaining = [...activePointers.values()][0];
+        lastX = remaining.x; lastY = remaining.y;
+        dragMode = 'orbit';
+      } else if (activePointers.size === 0) {
+        dragMode = null;
+        pinchDistance = 0;
+        pinchCenter = null;
+      } else {
+        const gesture = pointerCenterAndDistance();
+        pinchDistance = gesture?.distance || 0;
+        pinchCenter = gesture?.center || null;
+      }
+    }
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('lostpointercapture', endPointer);
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      state.cam.dist = Math.max(1.6, Math.min(20, state.cam.dist * Math.exp(e.deltaY * 0.001)));
+      render();
+    }, { passive: false });
+
+    function getCameraBasis() {
+      const { yaw, pitch, dist, target } = state.cam;
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const eye = [
+        target[0] + dist * cp * sy,
+        target[1] + dist * sp,
+        target[2] + dist * cp * cy
+      ];
+      // Forward from eye to target
+      const fx = -cp * sy, fy = -sp, fz = -cp * cy;
+      const rx = cy, ry = 0, rz = -sy;
+      const ux = -sp * sy, uy = cp, uz = -sp * cy;
+      return { eye, f: [fx, fy, fz], r: [rx, ry, rz], u: [ux, uy, uz], dist };
+    }
+
+    function project(p, cam) {
+      const dx = p[0] - cam.eye[0];
+      const dy = p[1] - cam.eye[1];
+      const dz = p[2] - cam.eye[2];
+      const vx = dx * cam.r[0] + dy * cam.r[1] + dz * cam.r[2];
+      const vy = dx * cam.u[0] + dy * cam.u[1] + dz * cam.u[2];
+      const vz = dx * cam.f[0] + dy * cam.f[1] + dz * cam.f[2];
+      const scale = Math.min(W, H) * 0.92;
+      const cx = W * 0.54, cy = H * 0.50;
+      if (state.ortho) {
+        const k = scale / (cam.dist * 0.85);
+        return { x: cx + vx * k, y: cy - vy * k, z: vz, ok: true };
+      }
+      if (vz <= 0.08) return { x: 0, y: 0, z: vz, ok: false };
+      const k = scale / vz;
+      return { x: cx + vx * k, y: cy - vy * k, z: vz, ok: true };
+    }
+
+    // --- Geometry Builders (produce depth-sortable faces & lines) ---
+    function addLine(list, a, b, color, width = 1.2, dash = null) {
+      list.push({ type: 'line', a, b, color, width, dash, depth: 0 });
+    }
+
+    function addPoly(list, pts, stroke, fill, width = 1.1) {
+      list.push({ type: 'poly', pts, stroke, fill, width, depth: 0 });
+    }
+
+    function addBox(list, center, size, style, width = 1.2) {
+      const hx = size[0] * 0.5, hy = size[1] * 0.5, hz = size[2] * 0.5;
+      const [cx, cy, cz] = center;
+      const v = [
+        [cx - hx, cy - hy, cz - hz], [cx + hx, cy - hy, cz - hz], [cx + hx, cy + hy, cz - hz], [cx - hx, cy + hy, cz - hz],
+        [cx - hx, cy - hy, cz + hz], [cx + hx, cy - hy, cz + hz], [cx + hx, cy + hy, cz + hz], [cx - hx, cy + hy, cz + hz]
+      ];
+      const faces = [
+        [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [0, 3, 7, 4], [1, 2, 6, 5]
+      ];
+      faces.forEach(f => addPoly(list, f.map(i => v[i]), style.stroke, state.shaded ? style.fill : null, width));
+    }
+
+    function addCapsuleAxis(list, a, b, r, axis, style, segs = 16, width = 1.15) {
+      // axis: 'z' (horizontal capsule) or 'y' (vertical capsule)
+      // Build rings along hemisphere A -> cylinder -> hemisphere B
+      const latSteps = 5;
+      const rings = [];
+      const pMin = axis === 'z' ? Math.min(a[2], b[2]) : Math.min(a[1], b[1]);
+      const pMax = axis === 'z' ? Math.max(a[2], b[2]) : Math.max(a[1], b[1]);
+      const cx = a[0], cy = a[1], cz = a[2];
+
+      // Bottom hemisphere (-PI/2 to 0)
+      for (let i = 0; i <= latSteps; i++) {
+        const phi = -Math.PI / 2 + (Math.PI / 2) * (i / latSteps);
+        rings.push({ t: pMin + r * Math.sin(phi), rad: r * Math.cos(phi) });
+      }
+      // Top hemisphere (0 to +PI/2)
+      for (let i = 0; i <= latSteps; i++) {
+        const phi = (Math.PI / 2) * (i / latSteps);
+        rings.push({ t: pMax + r * Math.sin(phi), rad: r * Math.cos(phi) });
+      }
+
+      const ptsGrid = rings.map(ring => {
+        const arr = [];
+        for (let j = 0; j < segs; j++) {
+          const th = (j / segs) * Math.PI * 2;
+          const c = Math.cos(th) * ring.rad, s = Math.sin(th) * ring.rad;
+          if (axis === 'z') arr.push([cx + c, cy + s, ring.t]);
+          else arr.push([cx + c, ring.t, cz + s]);
+        }
+        return arr;
+      });
+
+      if (state.shaded) {
+        for (let i = 0; i < ptsGrid.length - 1; i++) {
+          for (let j = 0; j < segs; j++) {
+            const jn = (j + 1) % segs;
+            addPoly(list, [ptsGrid[i][j], ptsGrid[i][jn], ptsGrid[i + 1][jn], ptsGrid[i + 1][j]], null, style.fill, 0);
+          }
+        }
+      }
+      // Clean structural wireframe: end rings, mid cylinder rings, and 4 meridian ribs
+      const keyRings = [2, latSteps, latSteps + 1, rings.length - 3];
+      keyRings.forEach(ri => {
+        const ring = ptsGrid[ri];
+        for (let j = 0; j < segs; j++) {
+          addLine(list, ring[j], ring[(j + 1) % segs], style.stroke, width);
+        }
+      });
+      for (let m = 0; m < 4; m++) {
+        const j = Math.floor((m * segs) / 4);
+        for (let i = 0; i < ptsGrid.length - 1; i++) {
+          addLine(list, ptsGrid[i][j], ptsGrid[i + 1][j], style.stroke, width);
+        }
+      }
+    }
+
+    function addSphere(list, center, r, style, segs = 16, width = 1.0) {
+      addCapsuleAxis(list, center, center, r, 'y', style, segs, width);
+    }
+
+    function evalWheelPhysics(w, s) {
+      const sideSign = w.side === 'left' ? 1 : (w.side === 'right' ? -1 : 0);
+      // Negative camberBase tilts top of wheel inward (-X on left/+X side, +X on right/-X side)
+      const tiltRad = (-(w.camberBase || 0) * Math.PI / 180) * (sideSign || 1);
+      const sinT = Math.abs(Math.sin(tiltRad));
+      const cosT = Math.abs(Math.cos(tiltRad));
+      const rDirt = state.dirt ? (w.radiusScaleDirt || 1.4) : 1.0;
+      const wDirt = state.dirt ? (w.widthScaleDirt || 1.4) : 1.0;
+      // Exact VehicleWheelManager::calc (0x2c8868..0x2c8948): R_eff = (R*cos + (Width/2)*sin) * s * RadiusScaleDirt
+      const rEff = (w.radius * cosT + (w.width * 0.5) * sinT) * rDirt * s;
+      // Exact dirt lateral offset (0x2c7e18..0x2c7e34): (WidthScaleDirt - 1) * (Width/2) * SideSign
+      const dxDirt = (wDirt - 1.0) * (w.width * 0.5) * sideSign;
+      return {
+        rEff,
+        collX: (w.collPos[0] + dxDirt) * s,
+        collY: w.collPos[1] * s,
+        collZ: w.collPos[2] * s
+      };
+    }
+
+    function addVehicleGeometry(list, veh, tier, pal) {
+      const s = TIER_SCALE[tier] * veh.bodyScale;
+      // Ground-aligned Y=0:
+      // Vehicle_Entity's vertical capsule bottom is at -(half_w + 0.2), so lift Entity/Sensor/SlipStream by +(half_w + 0.2)
+      const entLiftY = veh.entity.horizCapsule.r + 0.2;
+      // Wheel spheres & LocalCollisionBox scale with S/M/L and rest on ground Y=0 via lowest morphed wheel sphere bottom
+      let minBottomY = Infinity;
+      const wheelStates = veh.wheels.map(w => {
+        const ws = evalWheelPhysics(w, s);
+        const bot = ws.collY - ws.rEff;
+        if (bot < minBottomY) minBottomY = bot;
+        return ws;
+      });
+      const wheelLiftY = isFinite(minBottomY) ? -minBottomY : -veh.wheelSummary.minTireBottomY * s;
+
+      if (state.layers.entity) {
+        const hc = veh.entity.horizCapsule;
+        const vc = veh.entity.vertCapsule;
+        addCapsuleAxis(list, [hc.a[0], hc.a[1] + entLiftY, hc.a[2]], [hc.b[0], hc.b[1] + entLiftY, hc.b[2]], hc.r, 'z', pal.entity, 18, 1.3);
+        addCapsuleAxis(list, [vc.a[0], vc.a[1] + entLiftY, vc.a[2]], [vc.b[0], vc.b[1] + entLiftY, vc.b[2]], vc.r, 'y', pal.entity, 14, 1.0);
+      }
+
+      if (state.layers.sensor) {
+        const hc = veh.sensor.horizCapsule;
+        const sp = veh.sensor.sphere;
+        addCapsuleAxis(list, [hc.a[0], hc.a[1] + entLiftY, hc.a[2]], [hc.b[0], hc.b[1] + entLiftY, hc.b[2]], hc.r, 'z', pal.sensor, 16, 1.0);
+        addSphere(list, [sp.center[0], sp.center[1] + entLiftY, sp.center[2]], sp.r, pal.sensor, 14, 0.9);
+      }
+
+      if (state.layers.slipstream) {
+        const sz = veh.slipstream.size;
+        // SlipStream box sits centered around vehicle height (0, entLiftY, 0) in local Phive space
+        addBox(list, [0, entLiftY, 0], sz, pal.slipstream, 1.0);
+      }
+
+      if (state.layers.localBox) {
+        const lb = veh.localCollisionBox;
+        ['body', 'cabin', 'wing'].forEach(k => {
+          if (!lb[k]) return;
+          const off = lb[k].offset, sz = lb[k].size;
+          addBox(list, [off[0] * s, off[1] * s + wheelLiftY, off[2] * s], [sz[0] * s, sz[1] * s, sz[2] * s], pal.localBox, 1.15);
+        });
+      }
+
+      if (state.layers.wheelSph) {
+        wheelStates.forEach(ws => {
+          addSphere(list, [ws.collX, ws.collY + wheelLiftY, ws.collZ], ws.rEff, pal.wheelSph, 12, 0.95);
+        });
+      }
+    }
+
+    function drawGrid(cam) {
+      const half = 3.0, step = 0.5;
+      ctx.lineWidth = 1;
+      for (let v = -half; v <= half + 1e-6; v += step) {
+        const isMajor = Math.abs(v - Math.round(v)) < 1e-4;
+        const isZero = Math.abs(v) < 1e-4;
+        const col = isZero ? 'rgba(255,255,255,0.20)' : (isMajor ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.035)');
+        const p1 = project([v, 0, -half], cam), p2 = project([v, 0, half], cam);
+        if (p1.ok && p2.ok) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); }
+        const q1 = project([-half, 0, v], cam), q2 = project([half, 0, v], cam);
+        if (q1.ok && q2.ok) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke(); }
+      }
+      // Forward (+Z) arrow
+      const o = project([0, 0.01, 0], cam);
+      const f = project([0, 0.01, 2.2], cam);
+      const fl = project([-0.14, 0.01, 1.95], cam);
+      const fr = project([0.14, 0.01, 1.95], cam);
+      if (o.ok && f.ok) {
+        ctx.strokeStyle = 'rgba(130, 190, 255, 0.55)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(f.x, f.y); ctx.stroke();
+        if (fl.ok && fr.ok) {
+          ctx.beginPath(); ctx.moveTo(fl.x, fl.y); ctx.lineTo(f.x, f.y); ctx.lineTo(fr.x, fr.y); ctx.stroke();
+        }
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, W, H);
+      const cam = getCameraBasis();
+      drawGrid(cam);
+
+      const prims = [];
+      if (state.showA) {
+        addVehicleGeometry(prims, DATA.vehicles[state.idxA], state.tierA, PALETTES.warm);
+      }
+      if (state.showB) {
+        addVehicleGeometry(prims, DATA.vehicles[state.idxB], state.tierB, PALETTES.cold);
+      }
+
+      // Project and depth-sort (painter's algorithm: far -> near)
+      const drawList = [];
+      for (let i = 0; i < prims.length; i++) {
+        const pr = prims[i];
+        if (pr.type === 'line') {
+          const pa = project(pr.a, cam), pb = project(pr.b, cam);
+          if (!pa.ok || !pb.ok) continue;
+          drawList.push({ type: 'line', pa, pb, color: pr.color, width: pr.width, depth: (pa.z + pb.z) * 0.5 });
+        } else {
+          const ppts = [];
+          let zsum = 0, ok = true;
+          for (let j = 0; j < pr.pts.length; j++) {
+            const pp = project(pr.pts[j], cam);
+            if (!pp.ok) { ok = false; break; }
+            ppts.push(pp); zsum += pp.z;
+          }
+          if (!ok) continue;
+          drawList.push({ type: 'poly', pts: ppts, stroke: pr.stroke, fill: pr.fill, width: pr.width, depth: zsum / ppts.length });
+        }
+      }
+      drawList.sort((a, b) => b.depth - a.depth);
+
+      for (let i = 0; i < drawList.length; i++) {
+        const d = drawList[i];
+        if (d.type === 'line') {
+          ctx.strokeStyle = d.color;
+          ctx.lineWidth = d.width;
+          ctx.beginPath();
+          ctx.moveTo(d.pa.x, d.pa.y);
+          ctx.lineTo(d.pb.x, d.pb.y);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(d.pts[0].x, d.pts[0].y);
+          for (let j = 1; j < d.pts.length; j++) ctx.lineTo(d.pts[j].x, d.pts[j].y);
+          ctx.closePath();
+          if (d.fill) { ctx.fillStyle = d.fill; ctx.fill(); }
+          if (d.stroke) { ctx.strokeStyle = d.stroke; ctx.lineWidth = d.width; ctx.stroke(); }
+        }
+      }
+    }
+
+    function fmt(n, d = 3) { return Number(n).toFixed(d); }
+
+    function updateHUD() {
+      const vA = DATA.vehicles[state.idxA];
+      const sA = TIER_SCALE[state.tierA] * vA.bodyScale;
+      document.getElementById('metaA').textContent = `${vA.rideType} · ${vA.wheelSummary.count}w`;
+
+      const vB = DATA.vehicles[state.idxB];
+      const sB = TIER_SCALE[state.tierB] * vB.bodyScale;
+      document.getElementById('metaB').textContent = `${vB.rideType} · ${vB.wheelSummary.count}w`;
+
+      const fmtDirtR = (veh) => {
+        const fw = veh.wheels.find(w => w.axle === 'front') || veh.wheels[0];
+        const rw = veh.wheels.find(w => w.axle === 'rear') || veh.wheels[veh.wheels.length - 1];
+        const fr = fw.radiusScaleDirt || 1, rr = rw.radiusScaleDirt || 1;
+        return Math.abs(fr - rr) < 1e-4 ? `${fmt(fr, 2)}×` : `${fmt(fr, 2)}/${fmt(rr, 2)}×`;
+      };
+      const fmtDirtRW = (veh) => {
+        const fw = veh.wheels.find(w => w.axle === 'front') || veh.wheels[0];
+        const rw = veh.wheels.find(w => w.axle === 'rear') || veh.wheels[veh.wheels.length - 1];
+        const rStr = Math.abs(fw.radiusScaleDirt - rw.radiusScaleDirt) < 1e-4
+          ? `${fmt(fw.radiusScaleDirt, 2)}` : `${fmt(fw.radiusScaleDirt, 2)}/${fmt(rw.radiusScaleDirt, 2)}`;
+        const wStr = Math.abs(fw.widthScaleDirt - rw.widthScaleDirt) < 1e-4
+          ? `${fmt(fw.widthScaleDirt, 2)}` : `${fmt(fw.widthScaleDirt, 2)}/${fmt(rw.widthScaleDirt, 2)}`;
+        return `R:${rStr}× W:${wStr}×`;
+      };
+      const btnDirt = document.getElementById('btnDirt');
+      if (state.showA && state.showB) {
+        btnDirt.textContent = `Dirt (${fmtDirtR(vA)} | ${fmtDirtR(vB)})`;
+      } else if (state.showA) {
+        btnDirt.textContent = `Dirt (${fmtDirtR(vA)})`;
+      } else if (state.showB) {
+        btnDirt.textContent = `Dirt (${fmtDirtR(vB)})`;
+      } else {
+        btnDirt.textContent = 'Dirt / Off-Road';
+      }
+
+      const effFR = (veh, s) => {
+        const fw = veh.wheels.find(w => w.axle === 'front') || veh.wheels[0];
+        const rw = veh.wheels.find(w => w.axle === 'rear') || veh.wheels[veh.wheels.length - 1];
+        return `${fmt(evalWheelPhysics(fw, s).rEff, 3)} / ${fmt(evalWheelPhysics(rw, s).rEff, 3)}m`;
+      };
+      const colA = state.showA;
+      const colB = state.showB;
+      const rows = [
+        ['Entity W×L×H',
+          `${fmt(vA.entity.width, 2)}×${fmt(vA.entity.length, 2)}×${fmt(vA.entity.height, 2)}m`,
+          `${fmt(vB.entity.width, 2)}×${fmt(vB.entity.length, 2)}×${fmt(vB.entity.height, 2)}m`],
+        ['Sensor W×L×H',
+          `${fmt(vA.sensor.width, 2)}×${fmt(vA.sensor.length, 2)}×${fmt(vA.sensor.height, 2)}m`,
+          `${fmt(vB.sensor.width, 2)}×${fmt(vB.sensor.length, 2)}×${fmt(vB.sensor.height, 2)}m`],
+        ['Body/Len Rate',
+          `W:${fmt(vA.bodyWidthRate, 2)} L:${fmt(vA.bodyLengthRate, 2)}`,
+          `W:${fmt(vB.bodyWidthRate, 2)} L:${fmt(vB.bodyLengthRate, 2)}`],
+        ['Tire R (F/R)',
+          `${fmt(vA.wheelSummary.frontRadius * sA, 3)} / ${fmt(vA.wheelSummary.rearRadius * sA, 3)}m`,
+          `${fmt(vB.wheelSummary.frontRadius * sB, 3)} / ${fmt(vB.wheelSummary.rearRadius * sB, 3)}m`],
+        ['Coll R_eff (F/R)',
+          effFR(vA, sA),
+          effFR(vB, sB)],
+        ['Dirt Scale',
+          fmtDirtRW(vA),
+          fmtDirtRW(vB)],
+        ['Track (F/R)',
+          `${fmt(vA.wheelSummary.frontTrack * sA, 2)} / ${fmt(vA.wheelSummary.rearTrack * sA, 2)}m`,
+          `${fmt(vB.wheelSummary.frontTrack * sB, 2)} / ${fmt(vB.wheelSummary.rearTrack * sB, 2)}m`],
+        ['Wheelbase',
+          `${fmt(vA.wheelSummary.wheelbase * sA, 3)}m`,
+          `${fmt(vB.wheelSummary.wheelbase * sB, 3)}m`],
+        ['Spring Norm',
+          `${fmt(vA.suspension.springLengthNormal * sA, 3)}m`,
+          `${fmt(vB.suspension.springLengthNormal * sB, 3)}m`]
+      ];
+
+      const tableHtml = (colA || colB) ? `
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          ${colA ? `<th class="warm">${vA.name} (${state.tierA[0].toUpperCase()})</th>` : ''}
+          ${colB ? `<th class="cold">${vB.name} (${state.tierB[0].toUpperCase()})</th>` : ''}
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `<tr><td>${r[0]}</td>${colA ? `<td>${r[1]}</td>` : ''}${colB ? `<td>${r[2]}</td>` : ''}</tr>`).join('')}
+      </tbody>
+    </table>` : `<div style="color: var(--muted); padding: 2px 0;">No vehicles enabled</div>`;
+
+      const html = `
+    ${tableHtml}
+    `;
+      document.getElementById('statsPanel').innerHTML = html;
+    }
+
+    updateHUD();
+    resize();
+  </script>
+</body>
+
+</html>
